@@ -1,0 +1,82 @@
+# --- Data (too large for git; keep folder structure) ---
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+*.parquet
+*.jsonl.bz2
+*.feather
+*.h5
+*.hdf5
+
+# --- Models / training artifacts ---
+models/
+checkpoints/
+*.pkl
+*.joblib
+*.ubj
+*.model
+*.pt
+*.pth
+*.onnx
+runs/
+mlruns/
+wandb/
+outputs/
+logs/
+
+# --- Video (SoccerNet / demo footage) ---
+*.mp4
+*.mkv
+*.avi
+*.mov
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+.python-version
+.conda/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+credentials*.json
+service_account*.json
+
+# --- Website / demo (Node) ---
+node_modules/
+.next/
+.vercel/
+npm-debug.log*
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Local tooling ---
+PLAN.md
+.claude/settings.local.json
