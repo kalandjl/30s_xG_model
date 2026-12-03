@@ -25,6 +25,13 @@ wandb/
 outputs/
 logs/
 
+# --- External code + big local stuff ---
+sn-gamestate/
+datasets/
+tracker/weights/
+tracker/cache/
+tracker/data/
+
 # --- Video (SoccerNet / demo footage) ---
 *.mp4
 *.mkv
