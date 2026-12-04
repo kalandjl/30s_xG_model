@@ -36,11 +36,11 @@ DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
 
 # picked on held out train clips with tune.py
 SETTINGS = {
-    "person_conf": 0.4,
-    "ball_conf": 0.4,
+    "person_conf": 0.3,
+    "ball_conf": 0.2,
     "max_jump_m": 20,  # per second
     "max_hold_s": 4,
-    "team_k": 3,
+    "team_k": 2,
 }
 
 PLAYER, GOALKEEPER, REFEREE, BALL = 0, 1, 2, 3
@@ -61,7 +61,8 @@ class Calibrator:
         x = self.resize(Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))).unsqueeze(0).to(DEVICE)
         with torch.no_grad():
             heat = self.net(x)
-        kp = coords_to_dict(get_keypoints_from_heatmap_batch_maxpool(heat[:, :-1]), threshold=0.1611, ground_plane_only=True)[0]
+        found = get_keypoints_from_heatmap_batch_maxpool(heat[:, :-1])
+        kp = coords_to_dict(found, threshold=0.1611, ground_plane_only=True)[0]
         kp, lines = complete_keypoints(kp, {}, w=960, h=540, normalize=True)
         self.solver.update(kp, lines)
         ground = self.solver.heuristic_voting_ground(refine_lines=False)
@@ -75,7 +76,8 @@ def load_detector(weights):
     model = YOLO(str(weights))
     names = model.names
     if "ball" in names.values():
-        mapping = {i: {"player": PLAYER, "goalkeeper": GOALKEEPER, "referee": REFEREE, "ball": BALL}[n] for i, n in names.items()}
+        ids = {name: i for i, name in ROLES.items()}
+        mapping = {i: ids[name] for i, name in names.items()}
     else:
         mapping = {0: PLAYER, 32: BALL}  # plain coco: person, sports ball
     return model, mapping
@@ -99,6 +101,17 @@ def shirt_colours(image, xyxy):
     return colours
 
 
+def detect(detector, mapping, image, imgsz):
+    res = detector.predict(image, imgsz=imgsz, conf=0.05, classes=list(mapping), device=DEVICE, verbose=False)[0]
+    if DEVICE == "mps":
+        torch.mps.synchronize()
+    return {
+        "xyxy": res.boxes.xyxy.cpu().numpy(),
+        "conf": res.boxes.conf.cpu().numpy(),
+        "cls": np.array([mapping[int(c)] for c in res.boxes.cls.cpu().numpy()]),
+    }
+
+
 def run_networks(split, clip, detector, mapping, calibrator, imgsz):
     folder = DATA / split / clip / "img1"
     n_frames = len(list(folder.glob("*.jpg")))
@@ -110,16 +123,8 @@ def run_networks(split, clip, detector, mapping, calibrator, imgsz):
             image = cv2.imread(str(folder / f"{frame:06d}.jpg"))
 
             t = time.perf_counter()
-            res = detector.predict(image, imgsz=imgsz, conf=0.05, classes=list(mapping), device=DEVICE, verbose=False)[0]
-            if DEVICE == "mps":
-                torch.mps.synchronize()
+            dets = detect(detector, mapping, image, imgsz)
             times["detect"] += time.perf_counter() - t
-
-            dets = {
-                "xyxy": res.boxes.xyxy.cpu().numpy(),
-                "conf": res.boxes.conf.cpu().numpy(),
-                "cls": np.array([mapping[int(c)] for c in res.boxes.cls.cpu().numpy()]),
-            }
             dets["colour"] = shirt_colours(image, dets["xyxy"])
 
             # camera barely moves in 0.2s, so only calibrate the snapshot
@@ -200,7 +205,9 @@ def build_predictions(clip, items, s=SETTINGS):
     smooth_cameras(items, s)
     for it in items:
         h = it["use_h"]
-        it["pitch"] = [to_pitch(h, (x1 + x2) / 2, y2) if h is not None else None for x1, y1, x2, y2 in it["dets"]["xyxy"]]
+        it["pitch"] = [None] * len(it["dets"]["xyxy"])
+        if h is not None:
+            it["pitch"] = [to_pitch(h, (x1 + x2) / 2, y2) for x1, y1, x2, y2 in it["dets"]["xyxy"]]
     teams = assign_teams(items, s)
 
     clip_num = int(clip.split("-")[1])
@@ -208,7 +215,7 @@ def build_predictions(clip, items, s=SETTINGS):
     for it in items:
         image_id = f"3{clip_num:03d}{it['frame']:06d}"
         if it["use_cam"]:
-            params = {k: np.asarray(v).tolist() if not np.isscalar(v) else float(v) for k, v in it["use_cam"].items()}
+            params = {k: float(v) if np.isscalar(v) else np.asarray(v).tolist() for k, v in it["use_cam"].items()}
             preds.append({"supercategory": "camera", "category_id": 6, "image_id": image_id,
                           "video_id": str(clip_num), "parameters": params})
 
@@ -222,7 +229,9 @@ def build_predictions(clip, items, s=SETTINGS):
             pitch = it["pitch"][i]  # None if there's no camera, the box still counts as detected
             x1, y1, x2, y2 = d["xyxy"][i].tolist()
             role = ROLES[int(d["cls"][i])]
-            team = None
+            team, bbox_pitch = None, None
+            if pitch:
+                bbox_pitch = {"x_bottom_middle": float(pitch[0]), "y_bottom_middle": float(pitch[1])}
             if role == "player":
                 team = teams.get((id(it), i))
             elif role == "goalkeeper" and pitch:
@@ -231,7 +240,7 @@ def build_predictions(clip, items, s=SETTINGS):
                 "supercategory": "object", "category_id": CATEGORY[role],
                 "image_id": image_id, "video_id": str(clip_num), "track_id": int(i),
                 "bbox_image": {"x": x1, "y": y1, "w": x2 - x1, "h": y2 - y1},
-                "bbox_pitch": {"x_bottom_middle": float(pitch[0]), "y_bottom_middle": float(pitch[1])} if pitch else None,
+                "bbox_pitch": bbox_pitch,
                 "attributes": {"role": role, "jersey": None, "team": team},
             })
     return {"predictions": preds}
