@@ -73,6 +73,7 @@ service_account*.json
 
 # --- Website / demo (Node) ---
 node_modules/
+.vite/
 .next/
 .vercel/
 npm-debug.log*

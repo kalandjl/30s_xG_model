@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live xG</title>
+  </head>
+  <body>
+    <header>
+      <h1>Live xG</h1>
+      <span id="status" class="pill">stopped</span>
+      <div class="controls">
+        <select id="source">
+          <option value="screen">Screen</option>
+          <option value="file">Video file</option>
+        </select>
+        <input id="crop" placeholder="crop x,y,w,h (optional)" />
+        <input id="path" placeholder="/path/to/recording.mov" hidden />
+        <button id="start">Start</button>
+        <button id="stop" class="secondary">Stop</button>
+      </div>
+    </header>
+
+    <p id="error" class="error" hidden></p>
+
+    <main>
+      <section class="card broadcast">
+        <div class="card-head">
+          <h2>Broadcast</h2>
+          <span id="view" class="pill">–</span>
+          <span id="camera" class="pill">–</span>
+          <span id="timing" class="muted"></span>
+        </div>
+        <canvas id="frame" width="960" height="540"></canvas>
+      </section>
+
+      <section class="card pitch">
+        <div class="card-head"><h2>Pitch control</h2><span id="clock" class="muted"></span></div>
+        <canvas id="pitch" width="1130" height="760"></canvas>
+      </section>
+
+      <section class="card teams">
+        <div class="team left">
+          <input id="name-left" value="Left team" />
+          <div class="big" id="xg-left">0.00</div>
+          <div class="muted"><span class="key"></span>xG next 30s</div>
+          <div class="total">xG so far <b id="total-left">0.00</b></div>
+        </div>
+        <div class="middle">
+          <div class="territory">
+            <h2>Territory</h2>
+            <div class="bar"><div id="territory-bar"></div></div>
+            <div class="split"><span id="territory-left">–</span><span id="territory-right">–</span></div>
+          </div>
+          <button id="swap" class="secondary" title="sides change at half time">⇄ Swap names</button>
+        </div>
+        <div class="team right">
+          <input id="name-right" value="Right team" />
+          <div class="big" id="xg-right">0.00</div>
+          <div class="muted"><span class="key"></span>xG next 30s</div>
+          <div class="total">xG so far <b id="total-right">0.00</b></div>
+        </div>
+      </section>
+
+      <section class="card chart">
+        <div class="card-head"><h2>xG next 30s, last 10 minutes</h2></div>
+        <canvas id="chart" width="1200" height="260"></canvas>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
